@@ -151,19 +151,23 @@ local DISPEL_SPELLS = {
 
 -- WoW: Forever（香草规则）的驱散技能表。现代技能（净化灵魂/清洁毒素/自然之愈等）
 -- 在永恒里不存在，香草时期的驱散法术按 Decursive 的 Classic 表核对：
---   * 德鲁伊：解除诅咒 2782（诅咒）、强力驱毒 2893（中毒）
+--   * 德鲁伊：解除诅咒 2782（诅咒）、消毒术 2893（中毒）、驱毒术 8946（中毒）
 --   * 法师：解除次级诅咒 475（诅咒）
 --   * 圣骑士：清洁术 4987（魔法/疾病/中毒）
 --   * 牧师：驱散魔法 527（魔法）、祛病术 528（疾病）
 --   * 萨满：驱病术 2870（疾病）、驱毒术 526（中毒）
 --   * 术士：地狱犬的吞噬魔法 19505（魔法，宠物技能）
--- 这里有意省略同类型的其它形态（驱毒术 8946、废除疾病 552、圣骑士净化术 1152）：
--- 永恒的驱散能力按职业固定，同一类型绑定两个键纯属冗余（552 是 528 的升级版，
--- 两条都收会占两个鼠标键，故只收 528）。
+-- 德鲁伊的两个中毒技能都要收：2893（消毒术，高阶）与 8946（驱毒术，低阶）在香草里
+-- 是两个独立法术，不是等级替换关系。原表只收 2893，导致只学了 8946 的角色整条中毒线
+-- 没有方块（2026-11-19 用户实测：学了技能但方框不出现）。同一类型不能占两个鼠标键，
+-- 所以 8946 带 supersededBy：2893 已学（更强）时让位，未学时自动补上。
+-- 圣骑士 1152（净化术，只解疾病+中毒）仍省略：4987 清洁术覆盖更全，学了 4987 必先有它。
+-- 牧师 528/552 暂按原样（只收 528）——若日后有"学了 552 仍无方块"的实测再补。
 local DISPEL_SPELLS_FOREVER = {
     DRUID = {
         {spellID = 2782, types = {"Curse"},                prio = 1}, -- Remove Curse
         {spellID = 2893, types = {"Poison"},               prio = 2}, -- Abolish Poison
+        {spellID = 8946, types = {"Poison"},               prio = 3, supersededBy = 2893}, -- Cure Poison
     },
     MAGE = {
         {spellID = 475,  types = {"Curse"},                prio = 1}, -- Remove Lesser Curse
@@ -665,6 +669,18 @@ local function DiscoverDispels()
         -- 时这个方块没有意义，按宠物动作条内容再确认一次。
         if active and IS_FOREVER and spellID == 19505 then
             active = PetHasSpellNamed(name)
+        end
+
+        -- 同类型的更高阶技能已学时让位：德鲁伊的驱毒术 8946 在学了消毒术 2893 之后
+        -- 就该退场，否则中毒类型会占掉两个鼠标键。读不到高阶技能的已学状态
+        -- （learned 为 nil）时不让位——宁可多一个键，也不要整条线没有方块。
+        if active and entry.supersededBy then
+            local better = IsSpellLearned(entry.supersededBy)
+            if better == true then
+                DebugPrint(string.format("  id=%s -> superseded by %s, skipped",
+                    tostring(spellID), tostring(entry.supersededBy)))
+                active = false
+            end
         end
 
         if active then
