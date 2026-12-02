@@ -772,9 +772,10 @@ local function CreateSquareButton(unit)
     -- 每个方块永久绑定一个 unit token（player/party1..4），预建一次后不再
     -- 换绑：战斗中队友加入/退出只靠安全状态驱动显隐。
     button.unitToken = unit
-    -- 固定列不再压在各队员框上，MEDIUM + 固定层级即可（不要 HIGH：会盖住
-    -- 小地图等 MEDIUM UI）。层级在创建时定好，战斗中不再改动。
-    button:SetFrameStrata("MEDIUM")
+    -- 方块只需压在队伍框（同为 LOW）之上，不需要盖过其他 UI：用 LOW + 固定层级
+    -- 100（2026-12-02 由 MEDIUM 下调，MEDIUM 会浮在任务追踪等 MEDIUM UI 上面）。
+    -- 层级在创建时定好，战斗中不再改动。
+    button:SetFrameStrata("LOW")
     button:SetFrameLevel(100)
 
     -- Attach the Blizzard-managed aura overlay BEFORE the cooldown frame so
@@ -1241,7 +1242,7 @@ local function ParkButtons(anchorFrame)
             parked = parked + 1
             local shift = (parked - 1) * step
             button:ClearAllPoints()
-            button:SetFrameStrata("MEDIUM")
+            button:SetFrameStrata("LOW")
             button:SetFrameLevel(100)
             if mode == "left" then
                 button:SetPoint("CENTER", anchorFrame, "CENTER",
@@ -1334,13 +1335,11 @@ local function RefreshLayout(isBootstrap)
         if hb then
             -- 绝不能 SetParent 进 ERF/暴雪的 secure header：外来子框架会污染
             -- SecureGroupHeader_Update 的安全路径，战斗中触发 ADDON_ACTION_BLOCKED。
-            button:SetFrameStrata("MEDIUM")
+            button:SetFrameStrata("LOW")
             button:ClearAllPoints()
             local a = ANCHORS[GetAnchor()]
             button:SetPoint(a.point, hb, a.relPoint, a.dx, a.dy)
-            if frame.GetFrameLevel then
-                button:SetFrameLevel(frame:GetFrameLevel() + 50)
-            end
+            button:SetFrameLevel(100)
             button.parked = false
         else
             button.parked = true
