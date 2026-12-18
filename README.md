@@ -17,19 +17,20 @@ A clickable square beside each party member's health bar: when a dispellable deb
 
 - Shows dispel cooldowns (sweep animation and countdown numbers, covering both GCD and the real cooldown).
 - Hover a square to see the party member's name (class-colored) and the current button bindings.
-- Active solo or in a party, hidden in raids; disables itself when your spec has no dispel, at near-zero cost. Settings (square size and docking position) are saved account-wide and shared across characters.
+- Active solo or in a party; hidden in raids by default, with an optional small-raid mode (10 or fewer members) that can be toggled with `/ccl raid` (off by default). Disables itself when your spec has no dispel, at near-zero cost. Settings (square size, docking position, small-raid mode) are saved account-wide and shared across characters.
 
 ## Commands
 
 ```
 /ccl left|right|top|bottom    Dock the square left/right/above/below the health bar (default left)
 /ccl 10-100                   Set the square size (default 30)
+/ccl raid                     Toggle small-raid mode (raids of 10 or fewer, off by default)
 ```
 
 ## Compatibility
 
 - Squares anchor to each member's health bar (ERF / Blizzard party frames; other unit-frame addons usually auto-detected). Squares that cannot be anchored yet (e.g. a member who joined mid-combat) stay in a reserved column beside the party frames until the next out-of-combat refresh.
-- Works in parties (including solo) only; automatically hidden in raids.
+- Works in parties (including solo); hidden in raids by default. With small-raid mode enabled (default off), a raid of 10 or fewer members also gets a square for every member (bound to raid1–raid10).
 - Also supports **World of Warcraft: Forever** (interface 16001): its Vanilla ruleset uses its own dispel spell list (e.g. Cleanse, Cure Poison, Dispel Magic, Felhunter's Devour Magic).
 
 ## Credits
@@ -68,19 +69,20 @@ This addon was made for the author's personal convenience; features follow perso
 
 - 显示驱散技能冷却（转圈动画与倒计时数字，公共冷却和真实冷却都会显示）。
 - 悬停方块可查看队友姓名（按职业染色）与当前的按键绑定。
-- 单人与小队中启用，进入团队自动隐藏；当前专精没有驱散能力时自动停用，几乎不占用任何资源。设置（方块大小、停靠位置）保存在账号下，所有角色共享。
+- 单人与小队中启用；团队默认隐藏，可用 `/ccl raid` 开启小团队模式（10 人及以下团队，默认关闭），开启后为每名团员提供方块。当前专精没有驱散能力时自动停用，几乎不占用任何资源。设置（方块大小、停靠位置、小团队模式）保存在账号下，所有角色共享。
 
 ## 指令
 
 ```
 /ccl left|right|top|bottom    设置方块相对血条的停靠位置（默认 left）
 /ccl 10-100                   设置方块大小（默认 30）
+/ccl raid                     切换小团队模式（10 人及以下团队，默认关闭）
 ```
 
 ## 兼容性
 
 - 方块贴在各队员血条旁（ERF / 暴雪队伍框，其他单位框架插件通常也能自动识别）。暂时挂不上框的（例如战斗中加入的新队友）会停在队伍框旁的预留列，下一次脱战刷新自动吸附。
-- 仅在小队（含单人）中工作，团队中自动隐藏。
+- 小队（含单人）中默认启用；团队默认隐藏。开启小团队模式（默认关闭）后，10 人及以下的团队也会为每名团员（raid1–raid10）显示方块。
 - 同时支持**魔兽世界：永恒（WoW Forever）**（界面版本 16001）：其香草规则使用独立的驱散技能表（清洁术、驱毒术、驱散魔法、地狱犬的吞噬魔法等）。
 
 ## 致谢

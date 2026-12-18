@@ -22,4 +22,7 @@ addon.L = {
         Magic = "Magic", Curse = "Curse", Poison = "Poison",
         Disease = "Disease", Bleed = "Bleed",
     },
+    RAID_ON       = "Small raid mode (10 or fewer) enabled",
+    RAID_OFF      = "Small raid mode disabled",
+    RAID_DEFERRED = "In combat, will take effect after combat",
 }

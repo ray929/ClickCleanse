@@ -23,4 +23,7 @@ addon.L = {
         Magic = "魔法", Curse = "诅咒", Poison = "中毒",
         Disease = "疾病", Bleed = "流血",
     },
+    RAID_ON       = "小团队模式（10 人及以下团队）已开启",
+    RAID_OFF      = "小团队模式已关闭",
+    RAID_DEFERRED = "战斗中，将在脱战后生效",
 }

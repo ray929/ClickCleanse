@@ -83,6 +83,7 @@ end
 -- Constants
 -- -----------------------------------------------------------------------------
 local MIN_SIZE = 20
+local MAX_SMALL_RAID_SIZE = 10
 
 -- 驱散类型色（2026-11-15 整体加深一档：原来偏亮发白，用户要求色块颜色加深）。
 -- 手法：各通道按 ~0.8 系数整体下沉，保留色相与饱和度，不改变色彩约定
@@ -228,6 +229,8 @@ local function GetDB()
     end
     if not ANCHORS[DB.anchor] then DB.anchor = "left" end
     if type(DB.debug) ~= "boolean" then DB.debug = false end
+    -- 小团队（≤10 人）模式：默认关闭，`/ccl raid` 手动切换。
+    if type(DB.smallRaid) ~= "boolean" then DB.smallRaid = false end
     return DB
 end
 
@@ -243,10 +246,33 @@ local function IsDebugEnabled()
     return GetDB().debug
 end
 
-local units = {"player", "party1", "party2", "party3", "party4"}
+-- 默认关闭的选项一律写 `== true`：旧存档缺键时是 nil，不能被当成开启。
+local function IsSmallRaidEnabled()
+    return GetDB().smallRaid == true
+end
+
+local function GetGroupMemberCount()
+    local ok, count = pcall(GetNumGroupMembers)
+    if ok and type(count) == "number" then return count end
+    return 0
+end
+
+-- 当前是否处于"小团队模式"：开关已开、在团队中且团队人数不超过 10。
+local function IsSmallRaidActive()
+    if not IsSmallRaidEnabled() then return false end
+    if not IsInRaid() then return false end
+    local count = GetGroupMemberCount()
+    return count > 0 and count <= MAX_SMALL_RAID_SIZE
+end
+
+local PARTY_UNITS = {"player", "party1", "party2", "party3", "party4"}
+local RAID_UNITS = {}
+for i = 1, MAX_SMALL_RAID_SIZE do
+    RAID_UNITS[i] = "raid" .. i
+end
 
 local function GetUnitIndex(unit)
-    for i, u in ipairs(units) do
+    for i, u in ipairs(PARTY_UNITS) do
         if u == unit then return i end
     end
     return nil
@@ -965,31 +991,36 @@ local function FrameMatchesUnit(frame, unit)
 end
 
 local function FindBlizzardPartyFrame(unit)
-    local cpf = _G.CompactPartyFrame
-    if cpf then
-        for _, child in ipairs({cpf:GetChildren()}) do
-            if FrameMatchesUnit(child, unit) then
+    local function searchChildren(container)
+        if not container then return nil end
+        for _, child in ipairs({container:GetChildren()}) do
+            if FrameMatchesUnit(child, unit) and SafeIsVisible(child) then
                 return child
             end
         end
+        return nil
+    end
+
+    local inRaid = IsInRaid()
+    -- 小队：查 CompactPartyFrame 与默认 PartyFrame；团队：查
+    -- CompactRaidGroup1..8。团队中 CompactPartyFrame 可能仍含隐藏的成员框，
+    -- 所以按模式分开查，避免拿隐藏帧挡住真正显示的团队框。
+    if not inRaid then
+        local frame = searchChildren(_G.CompactPartyFrame)
+        if frame then return frame end
     end
     for g = 1, 8 do
-        local grp = _G["CompactRaidGroup"..g]
-        if grp then
-            for _, child in ipairs({grp:GetChildren()}) do
-                if FrameMatchesUnit(child, unit) then
-                    return child
-                end
-            end
-        end
+        local frame = searchChildren(_G["CompactRaidGroup"..g])
+        if frame then return frame end
     end
+    if inRaid then return nil end
     -- 默认（非 raid 式）队伍框：PartyFrame["MemberFrame1".."MemberFrame4"]。
-    -- 只覆盖队友（团队由 ShouldShow() 直接关闭，不在这里处理 raid 单位）。
+    -- 只覆盖队友；团队单位由 CompactRaidGroup / ERF 团队框接。
     local pf = _G.PartyFrame
     if pf then
         for i = 1, 4 do
             local child = pf["MemberFrame"..i]
-            if child and FrameMatchesUnit(child, unit) then
+            if child and FrameMatchesUnit(child, unit) and SafeIsVisible(child) then
                 return child
             end
         end
@@ -997,31 +1028,44 @@ local function FindBlizzardPartyFrame(unit)
     return nil
 end
 
+local function AppendERFHeaderButtons(ordered, hdr, prefix, maxCount)
+    if not hdr or not SafeIsVisible(hdr) then return end
+    for i = 1, maxCount do
+        local btn = hdr[i]
+        if not btn then break end
+        if SafeIsVisible(btn) then
+            table.insert(ordered, {name = prefix .. "["..i.."]", frame = btn})
+        end
+    end
+end
+
 local function FindERFFrames()
     local ordered = {}
 
-    -- Self button is always slot 0 (player) when visible.
-    local selfBtn = _G.ERFPartySelfButton
-    if selfBtn and SafeIsVisible(selfBtn) then
-        table.insert(ordered, {name="ERFPartySelfButton", frame=selfBtn})
-    end
-
-    -- Party header children: SecureGroupHeaderTemplate-generated unit buttons.
-    local partyHeader = _G.ERFPartyHeader
-    if partyHeader then
-        for i = 1, 5 do
-            local btn = partyHeader[i]
-            if btn and SafeIsVisible(btn) then
-                table.insert(ordered, {name="ERFPartyHeader["..i.."]", frame=btn})
-            end
+    if IsInRaid() then
+        -- 团队框：合并分组模式是 ERFFlatHeader（最多 40 个按钮），
+        -- 分组模式是 ERFGroupHeader1..8（每组 5 个按钮）。
+        AppendERFHeaderButtons(ordered, _G.ERFFlatHeader, "ERFFlatHeader", 40)
+        for g = 1, 8 do
+            AppendERFHeaderButtons(ordered, _G["ERFGroupHeader"..g], "ERFGroupHeader"..g, 5)
         end
+    else
+        -- Self button is always slot 0 (player) when visible.
+        local selfBtn = _G.ERFPartySelfButton
+        if selfBtn and SafeIsVisible(selfBtn) then
+            table.insert(ordered, {name="ERFPartySelfButton", frame=selfBtn})
+        end
+
+        -- Party header children: SecureGroupHeaderTemplate-generated unit buttons.
+        AppendERFHeaderButtons(ordered, _G.ERFPartyHeader, "ERFPartyHeader", 5)
     end
 
     if IsDebugEnabled() then
+        local partyHeader = _G.ERFPartyHeader
         local partyHeaderExists = partyHeader ~= nil
         local partyHeaderShown = partyHeader and SafeIsVisible(partyHeader) or false
-        DebugPrint(string.format("ERF debug | header exists=%s shown=%s visible buttons=%d",
-            tostring(partyHeaderExists), tostring(partyHeaderShown), #ordered))
+        DebugPrint(string.format("ERF debug | raid=%s partyHeader exists=%s shown=%s visible buttons=%d",
+            tostring(IsInRaid()), tostring(partyHeaderExists), tostring(partyHeaderShown), #ordered))
     end
 
     return ordered
@@ -1156,14 +1200,48 @@ end
 -- -----------------------------------------------------------------------------
 local function ShouldShow()
     if #dispels == 0 then return false end
-    -- 单人和小队都启用，仅在团队中禁用。
-    if IsInRaid() then return false end
+    -- 单人和小队启用；团队默认关闭，仅当小团队模式开启且人数 ≤10 时启用。
+    if IsInRaid() then
+        return IsSmallRaidActive()
+    end
     return true
+end
+
+local function FindERFRaidHeader()
+    local flat = _G.ERFFlatHeader
+    if flat and SafeIsVisible(flat) then return flat end
+    local fallback
+    for g = 1, 8 do
+        local hdr = _G["ERFGroupHeader"..g]
+        if hdr then
+            if SafeIsVisible(hdr) then return hdr end
+            fallback = fallback or hdr
+        end
+    end
+    return fallback or flat
 end
 
 -- 方块列的锚点：优选队伍框容器（尺寸覆盖全部队员槽位），单人时退回玩家框。
 -- 队伍框在战斗中会重排/移动，但容器本身位置稳定，固定列因此不会跟着重排。
-local function FindColumnAnchorFrame()
+local function FindColumnAnchorFrame(inRaid)
+    if inRaid then
+        local candidates = {}
+        local hdr = FindERFRaidHeader()
+        if hdr and hdr.GetParent then
+            candidates[#candidates + 1] = hdr:GetParent()
+        end
+        candidates[#candidates + 1] = _G.EllesmereUIRaidFrameContainer
+        candidates[#candidates + 1] = _G.CompactRaidFrameContainer
+        for _, f in ipairs(candidates) do
+            if f and SafeIsVisible(f) then return f end
+        end
+        for _, f in ipairs(candidates) do
+            if f then return f end
+        end
+        local playerFrame = FindUnitFrame("player")
+        if playerFrame then return playerFrame end
+        return _G.PlayerFrame or UIParent
+    end
     if IsInGroup() then
         local candidates = {}
         local hdr = _G.ERFPartyHeader
@@ -1187,39 +1265,88 @@ end
 
 -- 安全状态驱动：由引擎按"单位是否存在"显隐方块（战斗中同样有效），
 -- 所以队友加入/退出时无需 Lua 再调 Show/Hide/SetPoint——那些在战斗锁定
--- 下对受保护按钮是被禁止的。团队中由 [group:raid] 整体隐藏。
-local VISIBILITY_DRIVER = "[group:raid] hide; [@%s,exists] show; hide"
+-- 下对受保护按钮是被禁止的。团队中默认由 [group:raid] 整体隐藏；
+-- 小团队模式开启时 raid 方块改用不带 [group:raid] 的驱动（见 DriverConditionFor）。
+local VISIBILITY_DRIVER_PARTY   = "[group:raid] hide; [@%s,exists] show; hide"
+local VISIBILITY_DRIVER_RAID_ON = "[@%s,exists] show; hide"
 
-local function RegisterVisibilityDriver(button)
-    if button.visibilityDriver then return end
-    local unit = button.unitToken
-    if not unit then return end
-    if not _G.RegisterStateDriver then
-        -- 理论上现代客户端都有；缺失时退回脱战显隐（战斗中无法变更）。
-        button:SetShown(SafeUnitExists(unit) and not IsInRaid())
-        return
+local function IsRaidUnitToken(unit)
+    return type(unit) == "string" and unit:sub(1, 4) == "raid"
+end
+
+-- 状态驱动的条件串。条件在脱战刷新时写定，战斗中由引擎求值：
+-- * 小队/玩家方块：团队中一律隐藏（[group:raid] hide）。
+-- * raid 方块：小团队模式关闭、或当前在 >10 人团队里时，用带 [group:raid]
+--   的隐藏版；开关开启且当前不在大团队里时用放开版（小队里 raidN 不存在，
+--   方块仍然隐藏；战斗中直接把小队转成 ≤10 人团队也能立刻显示）。
+local function DriverConditionFor(unit, isRaidToken)
+    if not isRaidToken then
+        return string.format(VISIBILITY_DRIVER_PARTY, unit)
     end
-    local ok = pcall(_G.RegisterStateDriver, button, "visibility",
-        string.format(VISIBILITY_DRIVER, unit))
-    if not ok then
-        DebugPrint(string.format("%s -> RegisterStateDriver failed", unit))
-        return
+    local blocked = true
+    if IsSmallRaidEnabled() then
+        if not IsInRaid() then
+            blocked = false
+        else
+            local count = GetGroupMemberCount()
+            blocked = (count == 0 or count > MAX_SMALL_RAID_SIZE)
+        end
     end
-    button.visibilityDriver = true
-    -- 注册后先同步一次显示状态；之后由驱动接管（含战斗中的单位出现/消失）。
-    if IsInRaid() then
-        button:Hide()
-    else
-        button:SetShown(SafeUnitExists(unit))
+    if blocked then
+        return string.format(VISIBILITY_DRIVER_PARTY, unit)
     end
+    return string.format(VISIBILITY_DRIVER_RAID_ON, unit)
+end
+
+local function ShouldButtonBeShown(unit)
+    if not SafeUnitExists(unit) then return false end
+    if IsRaidUnitToken(unit) then
+        if IsInRaid() then
+            return IsSmallRaidActive()
+        end
+        return false
+    end
+    if IsInRaid() then return false end
+    return true
 end
 
 local function UnregisterVisibilityDriver(button)
     if not button.visibilityDriver then return end
     button.visibilityDriver = false
+    button.visibilityDriverCondition = nil
     if _G.UnregisterStateDriver then
         pcall(_G.UnregisterStateDriver, button, "visibility")
     end
+end
+
+local function RegisterVisibilityDriver(button)
+    local unit = button.unitToken
+    if not unit then return end
+    local cond = DriverConditionFor(unit, IsRaidUnitToken(unit))
+
+    if not _G.RegisterStateDriver then
+        -- 理论上现代客户端都有；缺失时退回脱战显隐（战斗中无法变更）。
+        button:SetShown(ShouldButtonBeShown(unit))
+        return
+    end
+
+    -- 条件没变就不重复注册；变了（开关切换、团队人数越过阈值）才重写驱动。
+    if button.visibilityDriver and button.visibilityDriverCondition == cond then
+        return
+    end
+    if button.visibilityDriver then
+        UnregisterVisibilityDriver(button)
+    end
+
+    local ok = pcall(_G.RegisterStateDriver, button, "visibility", cond)
+    if not ok then
+        DebugPrint(string.format("%s -> RegisterStateDriver failed", unit))
+        return
+    end
+    button.visibilityDriver = true
+    button.visibilityDriverCondition = cond
+    -- 注册后先同步一次显示状态；之后由驱动接管（含战斗中的单位出现/消失）。
+    button:SetShown(ShouldButtonBeShown(unit))
 end
 
 -- 预留列：给"暂时没有血条可挂"的方块一个固定落点（战斗中途加入的新队友
@@ -1227,16 +1354,16 @@ end
 -- 相对锚点容器居中，避免贴边不齐。
 local COLUMN_GAP = 4
 
-local function ParkButtons(anchorFrame)
+local function ParkButtons(anchorFrame, unitList)
     local size = GetSquareSize()
     local step = size + COLUMN_GAP
     local mode = GetAnchor()
-    local count = #units
+    local count = #unitList
     local total = count * size + (count - 1) * COLUMN_GAP
     local w, h = anchorFrame:GetWidth() or 0, anchorFrame:GetHeight() or 0
     if anchorFrame == UIParent then w, h = 0, 0 end
     local parked = 0
-    for _, unit in ipairs(units) do
+    for _, unit in ipairs(unitList) do
         local button = buttons[unit]
         if button and button.parked then
             parked = parked + 1
@@ -1261,6 +1388,38 @@ local function ParkButtons(anchorFrame)
     end
 end
 
+-- 建立/刷新单个方块：托管容器、尺寸、候选过滤器、宏绑定、显隐驱动、外观。
+-- 位置由调用方按"贴血条 / 预留列"另行处理。
+local function EnsureButton(unit)
+    local button = GetButton(unit)
+
+    -- 容器在战斗中创建会失败（首次在战斗中加载插件时）：脱战补挂一次。
+    if not button.auraContainer then
+        AttachManagedAura(button, unit)
+    end
+    if button.auraContainer and button.auraUnit ~= unit and button.auraContainer.SetUnit then
+        local okUnit = pcall(button.auraContainer.SetUnit, button.auraContainer, unit)
+        if okUnit then button.auraUnit = unit end
+    end
+
+    -- 尺寸与外观刷新（位置在调用方逐人处理）。
+    local size = GetSquareSize()
+    button:SetSize(size, size)
+    ApplyClassInset(button)
+
+    -- Spec/talent changes may alter which dispel types Blizzard-managed
+    -- detection covers; refresh the container's candidate filters.
+    if button.auraContainer and button.auraConfigVersion ~= dispelConfigVersion then
+        ReconfigureManagedAura(button)
+        button.auraConfigVersion = dispelConfigVersion
+    end
+
+    SetButtonMacros(button, unit)
+    RegisterVisibilityDriver(button)
+    UpdateButtonVisual(button)
+    return button
+end
+
 local function RefreshLayout(isBootstrap)
     if IsDebugEnabled() then
         DebugPrint(string.format("RefreshLayout called | addonEnabled=%s inCombat=%s", tostring(addonEnabled), tostring(InCombatLockdown())))
@@ -1283,46 +1442,29 @@ local function RefreshLayout(isBootstrap)
     lastRefreshTime = now
     pendingUpdate = false
 
-    -- 团队中：状态驱动的 [group:raid] hide 已经负责隐藏，这里无需再做任何
-    -- 布局工作（也避免昂贵的帧枚举）。
+    -- 先同步所有已建按钮的显隐驱动：小团队开关或团队人数变化后，即使当前
+    -- 不该显示，驱动也必须先改成"隐藏"，否则 ≥11 人团队里旧方块停不下来。
+    for _, button in pairs(buttons) do
+        RegisterVisibilityDriver(button)
+    end
+
     if not ShouldShow() then
         return
     end
 
+    local inRaidMode = IsInRaid() and IsSmallRaidActive()
+    local activeUnits = inRaidMode and RAID_UNITS or PARTY_UNITS
+
     if IsDebugEnabled() then
-        DebugPrint(string.format("RefreshLayout | group=%s raid=%s dispels=%d",
-            tostring(IsInGroup()), tostring(IsInRaid()), #dispels))
+        DebugPrint(string.format("RefreshLayout | group=%s raid=%s raidSize=%d smallRaidMode=%s dispels=%d",
+            tostring(IsInGroup()), tostring(IsInRaid()), GetGroupMemberCount(),
+            tostring(inRaidMode), #dispels))
     end
 
-    -- 预建全部 5 个方块，并给每个都挂好托管容器（永久绑定固定 unit token）。
-    -- 这样队友加入的瞬间容器已经在工作，战斗中不再有创建/换绑动作。
-    local size = GetSquareSize()
-    for _, unit in ipairs(units) do
-        local button = GetButton(unit)
-
-        -- 容器在战斗中创建会失败（首次在战斗中加载插件时）：脱战补挂一次。
-        if not button.auraContainer then
-            AttachManagedAura(button, unit)
-        end
-        if button.auraContainer and button.auraUnit ~= unit and button.auraContainer.SetUnit then
-            local okUnit = pcall(button.auraContainer.SetUnit, button.auraContainer, unit)
-            if okUnit then button.auraUnit = unit end
-        end
-
-        -- 尺寸与外观刷新（位置在下方逐人处理）。
-        button:SetSize(size, size)
-        ApplyClassInset(button)
-
-        -- Spec/talent changes may alter which dispel types Blizzard-managed
-        -- detection covers; refresh the container's candidate filters.
-        if button.auraContainer and button.auraConfigVersion ~= dispelConfigVersion then
-            ReconfigureManagedAura(button)
-            button.auraConfigVersion = dispelConfigVersion
-        end
-
-        SetButtonMacros(button, unit)
-        RegisterVisibilityDriver(button)
-        UpdateButtonVisual(button)
+    -- 预建当前模式的全部方块，并给每个都挂好托管容器（永久绑定固定 unit token）。
+    -- 小团队模式开启时额外预建另一模式的方块，战斗中转换团队时容器已在工作。
+    for _, unit in ipairs(activeUnits) do
+        local button = EnsureButton(unit)
 
         -- 优先贴到该队员的血条（脱战才能 SetPoint，战斗中位置保持不动）；
         -- 拿不到框（战斗中途加入的新队友、队伍框尚未就绪）→ 标记 parked，
@@ -1356,7 +1498,16 @@ local function RefreshLayout(isBootstrap)
         end
     end
 
-    ParkButtons(FindColumnAnchorFrame())
+    ParkButtons(FindColumnAnchorFrame(inRaidMode), activeUnits)
+
+    if IsSmallRaidEnabled() then
+        local inactiveUnits = inRaidMode and PARTY_UNITS or RAID_UNITS
+        for _, unit in ipairs(inactiveUnits) do
+            local button = EnsureButton(unit)
+            button.parked = true
+        end
+        ParkButtons(FindColumnAnchorFrame(not inRaidMode), inactiveUnits)
+    end
 end
 
 local function RefreshAll(rediscover, skipLayout)
@@ -1456,8 +1607,9 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1)
                 -- 固定列只需要一个稳定的锚点容器：ERF 装着时等它自己的队伍框
                 -- 容器真正显示出来再定案（否则会先锚到暴雪隐藏的旧队伍框），
                 -- 没装 ERF 时锚点存在即可。
-                local anchor = FindColumnAnchorFrame()
-                local hdr = _G.ERFPartyHeader
+                local inRaidMode = IsInRaid() and IsSmallRaidActive()
+                local anchor = FindColumnAnchorFrame(inRaidMode)
+                local hdr = inRaidMode and FindERFRaidHeader() or _G.ERFPartyHeader
                 local ready
                 if anchor == UIParent then
                     ready = false
@@ -1500,6 +1652,9 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1)
         -- 统一重跑 RefreshAll：有驱散则刷新布局，无驱散则隐藏全部方块。
         if pendingUpdate then
             pendingUpdate = false
+            -- 脱战后的补刷新必须立即执行：被节流拦下会再次挂起 pendingUpdate，
+            -- 而此时没有后续事件来消费它（团队人数、开关切换就停在半截）。
+            lastRefreshTime = 0
             RefreshAll(false)
         end
     end
@@ -1530,9 +1685,17 @@ end
 --     ——宁可多显示 CD 也不误清。否则真 CD 会在战斗/副本里被误判成"无 debuff"
 --     而整段吞掉，正是本插件最需要 CD 的场景反而没有 CD。
 
+local function IsButtonInActiveSet(button)
+    local isRaidBtn = IsRaidUnitToken(button.unitToken)
+    if IsInRaid() then
+        return isRaidBtn and IsSmallRaidEnabled()
+    end
+    return not isRaidBtn
+end
+
 local function HasActiveDebuff()
     for _, button in pairs(buttons) do
-        local ft = button.fillTex
+        local ft = IsButtonInActiveSet(button) and button.fillTex or nil
         if ft then
             local ok, shown = pcall(function()
                 local alpha = ft:GetAlpha()
@@ -1783,6 +1946,21 @@ SlashCmdList["CLICKCLEANSE"] = function(msg)
         Print(db.debug and (L.DEBUG_ON or "Debug output enabled")
                           or (L.DEBUG_OFF or "Debug output disabled"))
         if db.debug then
+            RefreshAll(true)
+        end
+        return
+    end
+
+    if lower == "raid" then
+        local db = GetDB()
+        db.smallRaid = not (db.smallRaid == true)
+        Print(db.smallRaid and (L.RAID_ON or "Small raid mode enabled (10 or fewer)")
+                          or (L.RAID_OFF or "Small raid mode disabled"))
+        if InCombatLockdown() then
+            pendingUpdate = true
+            Print(L.RAID_DEFERRED or "In combat, will take effect after combat")
+        else
+            lastRefreshTime = 0
             RefreshAll(true)
         end
         return
