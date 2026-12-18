@@ -25,6 +25,6 @@ addon.L = {
     RAID_ON       = "Small raid mode (10 or fewer) enabled",
     RAID_OFF      = "Small raid mode disabled",
     RAID_DEFERRED = "In combat, will take effect after combat",
-    RAID_LOAD_ON  = "Small raid mode (10 or fewer): enabled (/ccl raid to disable)",
-    RAID_LOAD_OFF = "Small raid mode (10 or fewer): disabled (/ccl raid to enable)",
+    RAID_LOAD_ON  = "10-person small raid mode enabled (/ccl raid to disable)",
+    RAID_LOAD_OFF = "10-person small raid mode disabled (/ccl raid to enable)",
 }

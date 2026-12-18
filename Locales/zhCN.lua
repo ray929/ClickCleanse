@@ -26,6 +26,6 @@ addon.L = {
     RAID_ON       = "小团队模式（10 人及以下团队）已开启",
     RAID_OFF      = "小团队模式已关闭",
     RAID_DEFERRED = "战斗中，将在脱战后生效",
-    RAID_LOAD_ON  = "小团队模式（10 人及以下团队）：已开启（用 /ccl raid 关闭）",
-    RAID_LOAD_OFF = "小团队模式（10 人及以下团队）：已关闭（用 /ccl raid 开启）",
+    RAID_LOAD_ON  = "10 人小团队模式已开启（用 /ccl raid 关闭）",
+    RAID_LOAD_OFF = "10 人小团队模式已关闭（用 /ccl raid 开启）",
 }
