@@ -1594,6 +1594,11 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1)
         GetDB()
     elseif event == "PLAYER_LOGIN" then
         Print(L.LOADED or "loaded")
+        if IsSmallRaidEnabled() then
+            Print(L.RAID_LOAD_ON or "Small raid mode (10 or fewer): enabled (/ccl raid to disable)")
+        else
+            Print(L.RAID_LOAD_OFF or "Small raid mode (10 or fewer): disabled (/ccl raid to enable)")
+        end
         RefreshAll(true, true)
         if addonEnabled then
             -- ERF/ElvUI party frames initialize asynchronously after PLAYER_LOGIN.
