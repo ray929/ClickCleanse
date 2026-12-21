@@ -31,7 +31,7 @@ A clickable square beside each party member's health bar: when a dispellable deb
 
 - Squares anchor to each member's health bar (ERF / Blizzard party frames; other unit-frame addons usually auto-detected). Squares that cannot be anchored yet (e.g. a member who joined mid-combat) stay in a reserved column beside the party frames until the next out-of-combat refresh.
 - Works in parties (including solo); hidden in raids by default. With small-raid mode enabled (default off), a raid of 10 or fewer members also gets a square for every member (bound to raid1–raid10).
-- Also supports **World of Warcraft: Forever** (interface 16001): its Vanilla ruleset uses its own dispel spell list (e.g. Cleanse, Cure Poison, Dispel Magic, Felhunter's Devour Magic).
+- Also supports **World of Warcraft: Forever** (interfaces 16001 / 16002): its Vanilla ruleset uses its own dispel spell list (e.g. Cleanse, Cure Poison, Dispel Magic, Felhunter's Devour Magic).
 
 ## Credits
 
@@ -83,7 +83,7 @@ This addon was made for the author's personal convenience; features follow perso
 
 - 方块贴在各队员血条旁（ERF / 暴雪队伍框，其他单位框架插件通常也能自动识别）。暂时挂不上框的（例如战斗中加入的新队友）会停在队伍框旁的预留列，下一次脱战刷新自动吸附。
 - 小队（含单人）中默认启用；团队默认隐藏。开启小团队模式（默认关闭）后，10 人及以下的团队也会为每名团员（raid1–raid10）显示方块。
-- 同时支持**魔兽世界：永恒（WoW Forever）**（界面版本 16001）：其香草规则使用独立的驱散技能表（清洁术、驱毒术、驱散魔法、地狱犬的吞噬魔法等）。
+- 同时支持**魔兽世界：永恒（WoW Forever）**（界面版本 16001 / 16002）：其香草规则使用独立的驱散技能表（清洁术、驱毒术、驱散魔法、地狱犬的吞噬魔法等）。
 
 ## 致谢
 
