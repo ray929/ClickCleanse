@@ -31,11 +31,11 @@ addon.L = {
     HELP_TITLE = "點擊驅散指令：",
     UNKNOWN_CMD = "未知指令：%s（輸入 /ccl 查看指令列表）",
     HELP_LINES = {
-        "/ccl reload — 重新錨定方塊並重新整理",
-        "/ccl left|right|top|bottom — 設定方塊停靠在血條的左/右/上/下方",
-        "/ccl <10-100> — 設定方塊大小",
-        "/ccl raid — 切換小團隊模式（10 人及以下團隊）",
-        "/ccl test — 預覽驅散類型顏色",
-        "/ccl debug — 切換除錯輸出",
+        { "reload", "重新錨定方塊並重新整理" },
+        { "left|right|top|bottom", "設定方塊停靠在血條的左/右/上/下方" },
+        { "10-100", "設定方塊大小" },
+        { "raid", "切換小團隊模式（10 人及以下團隊）" },
+        { "test", "預覽驅散類型顏色" },
+        { "debug", "切換除錯輸出" },
     },
 }

@@ -2088,12 +2088,30 @@ end
 SLASH_CLICKCLEANSE1 = "/ccl"
 SLASH_CLICKCLEANSE2 = "/clickcleanse"
 
+-- 帮助列表里的参数统一黄色（|cffffff00），分隔竖线与说明文字保持默认色。
+-- WoW 聊天里 "|" 是转义符（|r = 重置颜色、|T = 贴图等），所以参数间的字面量
+-- 竖线必须写成 "||"，否则 "|right" 会被当成 "|r" 吃掉（实测吞字）。
+local HELP_PARAM_COLOR = "|cffffff00"
+local HELP_RESET_COLOR = "|r"
+
+local function FormatHelpParams(params)
+    local parts = {}
+    for token in tostring(params):gmatch("[^|]+") do
+        parts[#parts + 1] = HELP_PARAM_COLOR .. token .. HELP_RESET_COLOR
+    end
+    return table.concat(parts, "||")
+end
+
 local function PrintHelp()
     Print(L.HELP_TITLE or "ClickCleanse commands:")
     local lines = L.HELP_LINES
     if type(lines) == "table" then
         for _, line in ipairs(lines) do
-            Print(line)
+            if type(line) == "table" then
+                Print("/ccl " .. FormatHelpParams(line[1]) .. " — " .. tostring(line[2] or ""))
+            else
+                Print(tostring(line))
+            end
         end
     end
 end

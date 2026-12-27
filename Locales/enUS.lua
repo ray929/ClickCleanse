@@ -30,11 +30,11 @@ addon.L = {
     HELP_TITLE = "ClickCleanse commands:",
     UNKNOWN_CMD = "Unknown command: %s (type /ccl for the command list)",
     HELP_LINES = {
-        "/ccl reload — re-anchor squares and refresh",
-        "/ccl left|right|top|bottom — dock squares beside / above / below the health bar",
-        "/ccl <10-100> — set square size",
-        "/ccl raid — toggle small-raid mode (10 or fewer)",
-        "/ccl test — preview dispel type colors",
-        "/ccl debug — toggle debug output",
+        { "reload", "re-anchor squares and refresh" },
+        { "left|right|top|bottom", "dock squares beside / above / below the health bar" },
+        { "10-100", "set square size" },
+        { "raid", "toggle small-raid mode (10 or fewer)" },
+        { "test", "preview dispel type colors" },
+        { "debug", "toggle debug output" },
     },
 }
