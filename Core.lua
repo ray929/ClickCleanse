@@ -924,6 +924,8 @@ local function GetHealthBar(frame)
     local name = frame.GetName and frame:GetName() or ""
     local hb = frame.healthBar or frame.HealthBar
     if hb and hb.GetHeight then return hb end
+    -- ElvUI（oUF）单位框：血条是 frame.Health（StatusBar，名字 $parent_HealthBar）。
+    if frame.Health and frame.Health.GetHeight then return frame.Health end
     -- 默认（非 raid 式）队伍框：PartyMemberFrameTemplate 的血条在
     -- HealthBarContainer.HealthBar，且成员框是 CreateFramePool 创建的匿名帧
     -- （子帧没有名字），既取不到 frame.healthBar 也扫不到 "Health" 子帧。
@@ -975,6 +977,9 @@ local function FrameUnit(frame)
     -- Blizzard Compact frames use .unit / .displayedUnit.
     local fu = frame.unit or frame.displayedUnit
     if fu then return fu end
+    -- ElvUI / oUF frames keep the current unit token in .__unit.
+    local oufUnit = frame.__unit
+    if type(oufUnit) == "string" then return oufUnit end
     -- SecureGroupHeader / SecureUnitButtonTemplate store unit in the "unit" attribute.
     local ok, attrUnit = pcall(frame.GetAttribute, frame, "unit")
     if ok and attrUnit then return attrUnit end
@@ -988,6 +993,135 @@ local function FrameMatchesUnit(frame, unit)
     local ok, same = pcall(UnitIsUnit, fu, unit)
     if not ok then return false end
     return SafeCompareBool(same)
+end
+
+-- -----------------------------------------------------------------------------
+-- ElvUI (oUF) party / raid frames
+-- -----------------------------------------------------------------------------
+-- 结构（据 published\read-only\ElvUI v16.04 源码，2026-12-27 核对）：
+--   ElvUF_Party / ElvUF_Raid1..3（外层容器 Frame，挂安全状态驱动；.groups）
+--     → ElvUF_PartyGroup1 / ElvUF_Raid1GroupN（真正的 SecureGroupHeader）
+--       → 队员框按钮：.Health = 血条（StatusBar，名字 $parent_HealthBar）、
+--         .__unit = oUF 维护的当前 unit token（player / partyN / raidN）。
+-- 队员框还带 pet/target 子框（也有 .Health），其 __unit 带 pet/target 后缀，
+-- 不会与玩家 token 精确匹配。
+-- 模块入口：_G.ElvUI（就是 E）→ E:GetModule('UnitFrames', true)。
+-- ElvUI 按字母序晚于本插件加载，也可能被玩家关掉框体模块，所以每次现查不缓存。
+local function GetElvUIUnitFrames()
+    local Elv = _G.ElvUI
+    if type(Elv) ~= "table" then return nil end
+    local E = Elv[1] or Elv
+    if type(E) ~= "table" or type(E.GetModule) ~= "function" then return nil end
+    local ok, UF = pcall(E.GetModule, E, "UnitFrames", true)
+    if not ok or type(UF) ~= "table" or type(UF.headers) ~= "table" then return nil end
+    -- 模块已加载但未初始化（或玩家关闭了 ElvUI 单位框体）：不接管，
+    -- 继续走暴雪/ERF 查找路径。
+    if UF.Initialized ~= true then return nil end
+    return UF
+end
+
+local function IsAddOnLoadedSafe(name)
+    local fn = (_G.C_AddOns and _G.C_AddOns.IsAddOnLoaded) or _G.IsAddOnLoaded
+    if not fn then return false end
+    local ok, loaded = pcall(fn, name)
+    return ok and loaded == true
+end
+
+-- 装了 ElvUI、单位框体模块开启、但队伍/团队框还没建出来（ElvUI 尚未完成
+-- 初始化）：登录后的 bootstrap 重试链据此继续等待，避免先把方块锚到即将
+-- 被 ElvUI 禁用的暴雪队伍框上就收工。
+local function IsElvUIUnitFramesPending()
+    if not IsAddOnLoadedSafe("ElvUI") then return false end
+    local Elv = _G.ElvUI
+    local E = type(Elv) == "table" and (Elv[1] or Elv) or nil
+    local priv = E and E.private and E.private.unitframe
+    if not priv then return true end -- ElvUI 还没完成初始化
+    if priv.enable ~= true then return false end -- 玩家关闭了 ElvUI 单位框体
+    return GetElvUIUnitFrames() == nil
+end
+
+-- 收集一个 ElvUI header 下的队员框。外层容器 → group header → 队员框，
+-- 最多下探一层；带 .Health 的帧就是 oUF 单位框。
+local function AppendElvUIHeaderUnitFrames(ordered, header)
+    if not header or type(header.GetChildren) ~= "function" then return end
+    local ok, children = pcall(header.GetChildren, header)
+    if not ok or type(children) ~= "table" then return end
+    for _, child in ipairs(children) do
+        if child.Health then
+            ordered[#ordered + 1] = child
+        elseif type(child.GetChildren) == "function" then
+            local ok2, grand = pcall(child.GetChildren, child)
+            if ok2 and type(grand) == "table" then
+                for _, g in ipairs(grand) do
+                    if g.Health then
+                        ordered[#ordered + 1] = g
+                    end
+                end
+            end
+        end
+    end
+end
+
+-- ElvUI 的队伍/团队框容器（方块预留列的居中锚点）：小队是 ElvUF_Party，
+-- 团队是当前显示中的 ElvUF_Raid1..3 之一。
+local function FindElvUIHeaderForGroup(inRaid)
+    local UF = GetElvUIUnitFrames()
+    if not UF then return nil end
+    local headers = UF.headers
+    if inRaid then
+        local fallback
+        for i = 1, 3 do
+            local hdr = headers["raid" .. i]
+            if hdr then
+                if SafeIsVisible(hdr) then return hdr end
+                fallback = fallback or hdr
+            end
+        end
+        return fallback
+    end
+    return headers.party
+end
+
+local function FindElvUIFrame(unit)
+    local UF = GetElvUIUnitFrames()
+    if not UF then return nil end
+
+    -- 先找队伍/团队 header 里的框（队伍 header 也含玩家自己的框）。
+    local groupFrames = {}
+    AppendElvUIHeaderUnitFrames(groupFrames, UF.headers.party)
+    for i = 1, 3 do
+        AppendElvUIHeaderUnitFrames(groupFrames, UF.headers["raid" .. i])
+    end
+
+    -- 精确 token 匹配优先；其次 UnitIsUnit 别名（玩家在队伍里可能挂在
+    -- partyN 框上）。只认可见框，避免拿到隐藏的旧框。
+    local aliasMatch
+    for _, frame in ipairs(groupFrames) do
+        if SafeIsVisible(frame) then
+            local fu = frame.__unit
+            if fu == unit then
+                return frame
+            elseif not aliasMatch and type(fu) == "string" then
+                local ok, same = pcall(UnitIsUnit, fu, unit)
+                if ok and SafeCompareBool(same) then
+                    aliasMatch = frame
+                end
+            end
+        end
+    end
+    if aliasMatch then return aliasMatch end
+
+    -- 独立单位框（单人时的 ElvUF_Player 等）：UF.units[unit]。
+    local single = UF.units and UF.units[unit]
+    if single and single.Health and SafeIsVisible(single) then
+        local fu = single.__unit
+        if fu == unit then return single end
+        if type(fu) == "string" then
+            local ok, same = pcall(UnitIsUnit, fu, unit)
+            if ok and SafeCompareBool(same) then return single end
+        end
+    end
+    return nil
 end
 
 local function FindBlizzardPartyFrame(unit)
@@ -1132,6 +1266,13 @@ local function FindUnitFrame(unit)
         return frame
     end
 
+    -- 0.5. ElvUI (oUF) party / small-raid frames.
+    frame = FindElvUIFrame(unit)
+    if frame then
+        frameCache[unit] = frame
+        return frame
+    end
+
     -- 1. Blizzard raid-style party frames.
     frame = FindBlizzardPartyFrame(unit)
     if frame and SafeIsVisible(frame) then
@@ -1231,6 +1372,7 @@ local function FindColumnAnchorFrame(inRaid)
             candidates[#candidates + 1] = hdr:GetParent()
         end
         candidates[#candidates + 1] = _G.EllesmereUIRaidFrameContainer
+        candidates[#candidates + 1] = FindElvUIHeaderForGroup(true)
         candidates[#candidates + 1] = _G.CompactRaidFrameContainer
         for _, f in ipairs(candidates) do
             if f and SafeIsVisible(f) then return f end
@@ -1249,6 +1391,7 @@ local function FindColumnAnchorFrame(inRaid)
             candidates[#candidates + 1] = hdr:GetParent()
         end
         candidates[#candidates + 1] = _G.CompactPartyFrame
+        candidates[#candidates + 1] = FindElvUIHeaderForGroup(false)
         candidates[#candidates + 1] = _G.PartyFrame
         -- 先用"正在显示"的容器（不同队伍框方案下只有一个真正可见）。
         for _, f in ipairs(candidates) do
@@ -1616,7 +1759,9 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1)
                 local anchor = FindColumnAnchorFrame(inRaidMode)
                 local hdr = inRaidMode and FindERFRaidHeader() or _G.ERFPartyHeader
                 local ready
-                if anchor == UIParent then
+                -- ElvUI 晚于本插件加载：它的单位框还没初始化完时继续等，
+                -- 否则会先把方块锚到即将被 ElvUI 禁用的暴雪队伍框上就收工。
+                if anchor == UIParent or IsElvUIUnitFramesPending() then
                     ready = false
                 elseif hdr and hdr.GetParent and IsInGroup() then
                     ready = (anchor == hdr:GetParent()) and SafeIsVisible(anchor)
