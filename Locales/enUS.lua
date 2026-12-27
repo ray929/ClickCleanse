@@ -28,6 +28,7 @@ addon.L = {
     RAID_LOAD_ON  = "10-person small raid mode enabled (/ccl raid to disable)",
     RAID_LOAD_OFF = "10-person small raid mode disabled (/ccl raid to enable)",
     HELP_TITLE = "ClickCleanse commands:",
+    UNKNOWN_CMD = "Unknown command: %s (type /ccl for the command list)",
     HELP_LINES = {
         "/ccl reload — re-anchor squares and refresh",
         "/ccl left|right|top|bottom — dock squares beside / above / below the health bar",

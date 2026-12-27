@@ -2164,6 +2164,7 @@ SlashCmdList["CLICKCLEANSE"] = function(msg)
         return
     end
 
-    -- 未知子命令：打印命令列表，不再默认触发刷新。
+    -- 未知子命令：先报错并提示正确用法，再打印完整命令列表（不再默认刷新）。
+    PrintError(string.format(L.UNKNOWN_CMD or "Unknown command: %s (type /ccl for the command list)", lower))
     PrintHelp()
 end

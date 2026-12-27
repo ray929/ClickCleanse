@@ -29,6 +29,7 @@ addon.L = {
     RAID_LOAD_ON  = "10 人小团队模式已开启（用 /ccl raid 关闭）",
     RAID_LOAD_OFF = "10 人小团队模式已关闭（用 /ccl raid 开启）",
     HELP_TITLE = "点击驱散命令：",
+    UNKNOWN_CMD = "未知命令：%s（输入 /ccl 查看命令列表）",
     HELP_LINES = {
         "/ccl reload — 重新锚定方块并刷新",
         "/ccl left|right|top|bottom — 设置方块停靠在血条的左/右/上/下方",
