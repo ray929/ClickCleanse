@@ -2087,8 +2087,31 @@ end
 -- Blizzard Click Casting; "/ccl" is the primary prefix.
 SLASH_CLICKCLEANSE1 = "/ccl"
 SLASH_CLICKCLEANSE2 = "/clickcleanse"
+
+local function PrintHelp()
+    Print(L.HELP_TITLE or "ClickCleanse commands:")
+    local lines = L.HELP_LINES
+    if type(lines) == "table" then
+        for _, line in ipairs(lines) do
+            Print(line)
+        end
+    end
+end
+
 SlashCmdList["CLICKCLEANSE"] = function(msg)
-    local lower = (msg or ""):lower()
+    -- 去首尾空白："/ccl" 裸指令（msg 为空）打印命令列表，刷新改为 /ccl reload。
+    local lower = (msg or ""):lower():match("^%s*(.-)%s*$")
+
+    if lower == "" then
+        PrintHelp()
+        return
+    end
+
+    if lower == "reload" then
+        Print(L.REFRESHED or "Manual refresh triggered")
+        RefreshAll(true)
+        return
+    end
 
     if lower == "debug" then
         local db = GetDB()
@@ -2129,7 +2152,7 @@ SlashCmdList["CLICKCLEANSE"] = function(msg)
         return
     end
 
-    local num = tonumber(msg)
+    local num = tonumber(lower)
     if num then
         if num < 10 or num > 100 then
             PrintError(L.SIZE_INVALID or "Size must be between 10 and 100")
@@ -2141,6 +2164,6 @@ SlashCmdList["CLICKCLEANSE"] = function(msg)
         return
     end
 
-    Print(L.REFRESHED or "Manual refresh triggered")
-    RefreshAll(true)
+    -- 未知子命令：打印命令列表，不再默认触发刷新。
+    PrintHelp()
 end

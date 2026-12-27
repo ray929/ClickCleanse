@@ -27,4 +27,13 @@ addon.L = {
     RAID_DEFERRED = "In combat, will take effect after combat",
     RAID_LOAD_ON  = "10-person small raid mode enabled (/ccl raid to disable)",
     RAID_LOAD_OFF = "10-person small raid mode disabled (/ccl raid to enable)",
+    HELP_TITLE = "ClickCleanse commands:",
+    HELP_LINES = {
+        "/ccl reload — re-anchor squares and refresh",
+        "/ccl left|right|top|bottom — dock squares beside / above / below the health bar",
+        "/ccl <10-100> — set square size",
+        "/ccl raid — toggle small-raid mode (10 or fewer)",
+        "/ccl test — preview dispel type colors",
+        "/ccl debug — toggle debug output",
+    },
 }

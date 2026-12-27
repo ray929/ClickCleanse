@@ -22,6 +22,8 @@ A clickable square beside each party member's health bar: when a dispellable deb
 ## Commands
 
 ```
+/ccl                           List all commands
+/ccl reload                    Re-anchor squares and refresh
 /ccl left|right|top|bottom    Dock the square left/right/above/below the health bar (default left)
 /ccl 10-100                   Set the square size (default 30)
 /ccl raid                     Toggle small-raid mode (raids of 10 or fewer, off by default)
@@ -74,6 +76,8 @@ This addon was made for the author's personal convenience; features follow perso
 ## 指令
 
 ```
+/ccl                          显示命令列表
+/ccl reload                   重新锚定方块并刷新
 /ccl left|right|top|bottom    设置方块相对血条的停靠位置（默认 left）
 /ccl 10-100                   设置方块大小（默认 30）
 /ccl raid                     切换小团队模式（10 人及以下团队，默认关闭）

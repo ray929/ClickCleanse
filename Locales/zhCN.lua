@@ -28,4 +28,13 @@ addon.L = {
     RAID_DEFERRED = "战斗中，将在脱战后生效",
     RAID_LOAD_ON  = "10 人小团队模式已开启（用 /ccl raid 关闭）",
     RAID_LOAD_OFF = "10 人小团队模式已关闭（用 /ccl raid 开启）",
+    HELP_TITLE = "点击驱散命令：",
+    HELP_LINES = {
+        "/ccl reload — 重新锚定方块并刷新",
+        "/ccl left|right|top|bottom — 设置方块停靠在血条的左/右/上/下方",
+        "/ccl <10-100> — 设置方块大小",
+        "/ccl raid — 切换小团队模式（10 人及以下团队）",
+        "/ccl test — 预览驱散类型颜色",
+        "/ccl debug — 切换调试输出",
+    },
 }
