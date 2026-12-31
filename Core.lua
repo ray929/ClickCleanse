@@ -154,7 +154,7 @@ local DISPEL_SPELLS = {
 -- 在永恒里不存在，香草时期的驱散法术按 Decursive 的 Classic 表核对：
 --   * 德鲁伊：解除诅咒 2782（诅咒）、驱毒术 2893（中毒）、消毒术 8946（中毒）
 --   * 法师：解除次级诅咒 475（诅咒）
---   * 圣骑士：清洁术 4987（魔法/疾病/中毒）
+--   * 圣骑士：清洁术 4987（魔法/疾病/中毒）、纯净术 1152（疾病/中毒，低阶；4987 已学时让位）
 --   * 牧师：驱散魔法 527（魔法）、祛病术 528（疾病）
 --   * 萨满：驱病术 2870（疾病）、驱毒术 526（中毒）
 --   * 术士：地狱犬的吞噬魔法 19505（魔法，宠物技能）
@@ -169,7 +169,7 @@ local DISPEL_SPELLS = {
 -- 原表只收 2893，只学了 8946 的角色整条中毒线是空的。
 -- 译名以客户端显示为准：永恒里 8946 显示"消毒术"、2893 显示"驱毒术"，与按英文名
 -- (Cure Poison / Abolish Poison) 推断的中文对应正好相反，判断技能一律以 ID 为准。
--- 圣骑士 1152（净化术，只解疾病+中毒）仍省略：4987 清洁术覆盖更全，学了 4987 必先有它。
+-- 圣骑士 1152 纯净术是 4987 清洁术的下位替代（只解疾病+中毒，无魔法；2026-12-31 用户截图确认）：同样全收 + supersededBy——学了 4987 时 1152 让位，没学时（低等级）1152 自动补位。
 -- 牧师 528/552 暂按原样（只收 528）——若日后有"学了 552 仍无方块"的实测再补。
 local DISPEL_SPELLS_FOREVER = {
     DRUID = {
@@ -181,7 +181,8 @@ local DISPEL_SPELLS_FOREVER = {
         {spellID = 475,  types = {"Curse"},                prio = 1}, -- Remove Lesser Curse
     },
     PALADIN = {
-        {spellID = 4987, types = {"Magic", "Disease", "Poison"}, prio = 1}, -- Cleanse
+        {spellID = 4987, types = {"Magic", "Disease", "Poison"}, prio = 1}, -- Cleanse（客户端显示"清洁术"，上位）
+        {spellID = 1152, types = {"Disease", "Poison"},          prio = 2, supersededBy = 4987}, -- Purify（客户端显示"纯净术"，低阶；4987 已学时让位）
     },
     PRIEST = {
         {spellID = 527,  types = {"Magic"},                prio = 1}, -- Dispel Magic
